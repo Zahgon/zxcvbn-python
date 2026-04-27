@@ -25,10 +25,7 @@ parser.add_argument(
 
 class JSONEncoder(json.JSONEncoder):
     def default(self, o):
-        try:
-            return super(JSONEncoder, self).default(o)
-        except TypeError:
-            return str(o)
+        pass
 
 def cli():
     args = parser.parse_args()

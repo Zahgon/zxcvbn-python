@@ -28,18 +28,7 @@ REFERENCE_YEAR = 2017
 
 def nCk(n, k):
     """http://blog.plover.com/math/choose.html"""
-    if k > n:
-        return 0
-    if k == 0:
-        return 1
-
-    r = 1
-    for d in range(1, k + 1):
-        r *= n
-        r /= d
-        n -= 1
-
-    return r
+    pass
 
 
 # ------------------------------------------------------------------------------
@@ -252,80 +241,28 @@ def estimate_guesses(match, password):
 
 
 def bruteforce_guesses(match):
-    guesses = BRUTEFORCE_CARDINALITY ** len(match['token'])
-    # small detail: make bruteforce matches at minimum one guess bigger than
-    # smallest allowed submatch guesses, such that non-bruteforce submatches
-    # over the same [i..j] take precedence.
-    if len(match['token']) == 1:
-        min_guesses = MIN_SUBMATCH_GUESSES_SINGLE_CHAR + 1
-    else:
-        min_guesses = MIN_SUBMATCH_GUESSES_MULTI_CHAR + 1
-
-    return max(guesses, min_guesses)
+    pass
 
 
 def dictionary_guesses(match):
     # keep these as properties for display purposes
-    match['base_guesses'] = match['rank']
-    match['uppercase_variations'] = uppercase_variations(match)
-    match['l33t_variations'] = l33t_variations(match)
-    reversed_variations = match.get('reversed', False) and 2 or 1
-
-    return match['base_guesses'] * match['uppercase_variations'] * \
-        match['l33t_variations'] * reversed_variations
+    pass
 
 
 def repeat_guesses(match):
-    return match['base_guesses'] * Decimal(match['repeat_count'])
+    pass
 
 
 def sequence_guesses(match):
-    first_chr = match['token'][:1]
-    # lower guesses for obvious starting points
-    if first_chr in ['a', 'A', 'z', 'Z', '0', '1', '9']:
-        base_guesses = 4
-    else:
-        if re.compile(r'\d').match(first_chr):
-            base_guesses = 10  # digits
-        else:
-            # could give a higher base for uppercase,
-            # assigning 26 to both upper and lower sequences is more
-            # conservative.
-            base_guesses = 26
-    if not match['ascending']:
-        base_guesses *= 2
-
-    return base_guesses * len(match['token'])
+    pass
 
 
 def regex_guesses(match):
-    char_class_bases = {
-        'alpha_lower': 26,
-        'alpha_upper': 26,
-        'alpha': 52,
-        'alphanumeric': 62,
-        'digits': 10,
-        'symbols': 33,
-    }
-    if match['regex_name'] in char_class_bases:
-        return char_class_bases[match['regex_name']] ** len(match['token'])
-    elif match['regex_name'] == 'recent_year':
-        # conservative estimate of year space: num years from REFERENCE_YEAR.
-        # if year is close to REFERENCE_YEAR, estimate a year space of
-        # MIN_YEAR_SPACE.
-        year_space = abs(int(match['regex_match'].group(0)) - REFERENCE_YEAR)
-        year_space = max(year_space, MIN_YEAR_SPACE)
-
-        return year_space
+    pass
 
 
 def date_guesses(match):
-    year_space = max(abs(match['year'] - REFERENCE_YEAR), MIN_YEAR_SPACE)
-    guesses = year_space * 365
-    if match.get('separator', False):
-        guesses *= 4
-
-    return guesses
+    pass
 
 
 KEYBOARD_AVERAGE_DEGREE = calc_average_degree(ADJACENCY_GRAPHS['qwerty'])
@@ -337,36 +274,7 @@ KEYPAD_STARTING_POSITIONS = len(ADJACENCY_GRAPHS['keypad'].keys())
 
 
 def spatial_guesses(match):
-    if match['graph'] in ['qwerty', 'dvorak']:
-        s = KEYBOARD_STARTING_POSITIONS
-        d = KEYBOARD_AVERAGE_DEGREE
-    else:
-        s = KEYPAD_STARTING_POSITIONS
-        d = KEYPAD_AVERAGE_DEGREE
-    guesses = 0
-    L = len(match['token'])
-    t = match['turns']
-    # estimate the number of possible patterns w/ length L or less with t turns
-    # or less.
-    for i in range(2, L + 1):
-        possible_turns = min(t, i - 1) + 1
-        for j in range(1, possible_turns):
-            guesses += nCk(i - 1, j - 1) * s * pow(d, j)
-    # add extra guesses for shifted keys. (% instead of 5, A instead of a.)
-    # math is similar to extra guesses of l33t substitutions in dictionary
-    # matches.
-    if match['shifted_count']:
-        S = match['shifted_count']
-        U = len(match['token']) - match['shifted_count']  # unshifted count
-        if S == 0 or U == 0:
-            guesses *= 2
-        else:
-            shifted_variations = 0
-            for i in range(1, min(S, U) + 1):
-                shifted_variations += nCk(S + U, i)
-            guesses *= shifted_variations
-
-    return guesses
+    pass
 
 
 START_UPPER = re.compile(r'^[A-Z][^A-Z]+$')
@@ -376,49 +284,8 @@ ALL_LOWER = re.compile(r'^[^A-Z]+$')
 
 
 def uppercase_variations(match):
-    word = match['token']
-
-    if ALL_LOWER.match(word) or word.lower() == word:
-        return 1
-
-    for regex in [START_UPPER, END_UPPER, ALL_UPPER]:
-        if regex.match(word):
-            return 2
-
-    U = sum(1 for c in word if c.isupper())
-    L = sum(1 for c in word if c.islower())
-    variations = 0
-    for i in range(1, min(U, L) + 1):
-        variations += nCk(U + L, i)
-
-    return variations
+    pass
 
 
 def l33t_variations(match):
-    if not match.get('l33t', False):
-        return 1
-
-    variations = 1
-
-    for subbed, unsubbed in match['sub'].items():
-        # lower-case match.token before calculating: capitalization shouldn't
-        # affect l33t calc.
-        chrs = list(match['token'].lower())
-        S = sum(1 for chr in chrs if chr == subbed)
-        U = sum(1 for chr in chrs if chr == unsubbed)
-        if S == 0 or U == 0:
-            # for this sub, password is either fully subbed (444) or fully
-            # unsubbed (aaa) treat that as doubling the space (attacker needs
-            # to try fully subbed chars in addition to unsubbed.)
-            variations *= 2
-        else:
-            # this case is similar to capitalization:
-            # with aa44a, U = 3, S = 2, attacker needs to try unsubbed + one
-            # sub + two subs
-            p = min(U, S)
-            possibilities = 0
-            for i in range(1, p + 1):
-                possibilities += nCk(U + S, i)
-            variations *= possibilities
-
-    return variations
+    pass
